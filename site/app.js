@@ -14,6 +14,7 @@
     { id: "dagaandag",     label: "Dag aan Dag",   color: "var(--c-dad)" },
     { id: "nos",           label: "NOS",           color: "var(--c-nos)" },
     { id: "nu",            label: "NU.nl",         color: "var(--c-nu)" },
+    { id: "aireport",      label: "AI Report",     color: "var(--c-ai)" },
     { id: "nieuwsbrieven", label: "Nieuwsbrieven", color: "var(--c-nb)" },
     { id: "bewaard",       label: "Aangestreept",  color: null },
   ];
@@ -136,7 +137,7 @@
     const d = new Date(editie.updatedAt);
     const k = dayKey(d) === dayKey(new Date()) ? "" : fmtShort.format(d) + " ";
     $("updated").innerHTML = `editie ${esc(k)}${esc(fmtTime.format(d))}${fromCache || !navigator.onLine ? '<span class="off">offline</span>' : ""}`;
-    const NAMEN = { rd: "RD", nd: "ND", nos: "NOS", nu: "NU.nl", dagaandag: "Dag aan Dag", nieuwsbrieven: "nieuwsbrieven" };
+    const NAMEN = { rd: "RD", nd: "ND", nos: "NOS", nu: "NU.nl", dagaandag: "Dag aan Dag", aireport: "AI Report", nieuwsbrieven: "nieuwsbrieven" };
     const mis = [...new Set((editie.errors || []).map(e => NAMEN[e.bron] || e.bron))];
     $("updated").title = mis.length ? `Niet bijgewerkt deze keer: ${mis.join(", ")}` : "";
     if (mis.length) $("updated").innerHTML += `<br><span style="font-size:11.5px">${esc(mis.join(", "))}: vorige editie</span>`;

@@ -24,9 +24,10 @@ FEEDS = [
     ("nu",  "NU.nl",                  "https://www.nu.nl/rss/Economie",                   "Economie", 8),
     ("dagaandag", "Dag aan Dag",      "https://dagaandag.com/rss",                        "Dag aan Dag", 20),
     ("nieuwsbrieven", "Cowork Operator", "https://www.coworkoperator.com/feed",          "Substack", 8),
+    ("aireport", "AI Report",         "https://www.aireport.nl/feed",                     "AI Report", 20),
 ]
 BRONNAMEN = {"rd": "Reformatorisch Dagblad", "nos": "NOS", "nd": "Nederlands Dagblad", "bnr": "BNR Nieuwsradio", "nu": "NU.nl",
-             "dagaandag": "Dag aan Dag", "nieuwsbrieven": "Nieuwsbrieven"}  # dagaandag.com, reformatorisch platform
+             "dagaandag": "Dag aan Dag", "aireport": "AI Report", "nieuwsbrieven": "Nieuwsbrieven"}  # dagaandag.com, reformatorisch platform
 
 
 def fetch(url: str, wachttijden=(0, 5, 20, 60)) -> bytes:
@@ -103,6 +104,13 @@ def _paras_uit_html(h, min_len=30):
     return out
 
 
+def rubriek_aireport(link):
+    for deel, naam in (("/podcast", "Podcast"), ("/masterclass", "Masterclass"), ("/nieuwsbrief", "Nieuwsbrief")):
+        if deel in link:
+            return naam
+    return "Artikel"
+
+
 def parse_feed(bron, naam, url, rubriek, maxn):
     root = ET.fromstring(fetch(url))
     items = []
@@ -130,7 +138,7 @@ def parse_feed(bron, naam, url, rubriek, maxn):
             body = _paras_uit_html("<article>" + encoded + "</article>", min_len=2)[:200]
         items.append({
             "id": hashlib.sha1(link.encode()).hexdigest()[:16], "source": bron, "sourceName": naam,
-            "section": cat if (cat and rubriek == naam) else ("" if rubriek == naam else rubriek), "title": title, "summary": desc[:400], "url": link, "image": img,
+            "section": rubriek_aireport(link) if bron == "aireport" else (cat if (cat and rubriek == naam) else ("" if rubriek == naam else rubriek)), "title": title, "summary": desc[:400], "url": link, "image": img,
             "published": pub,
             **({"body": body, "bodyStatus": "full"} if body else {}),
         })
@@ -235,7 +243,7 @@ def vul_teksten(per_bron):
     cache = {k: v for k, v in cache.items() if nu_ts - v.get("ts", 0) < 4 * 86400}
     nieuw = 0
     # Eerst de bronnen met volledige tekst, dan het RD (alleen openbaar deel).
-    volgorde = sorted(per_bron.items(), key=lambda kv: {"nos": 0, "bnr": 0, "dagaandag": 1, "nd": 2, "rd": 3}.get(kv[0], 3))
+    volgorde = sorted(per_bron.items(), key=lambda kv: {"nos": 0, "bnr": 0, "dagaandag": 1, "aireport": 1, "nd": 2, "rd": 3}.get(kv[0], 3))
     for bron, d in volgorde:
         for item in d.values():
             if item.get("body"):
