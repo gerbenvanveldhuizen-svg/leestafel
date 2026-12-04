@@ -24,6 +24,8 @@ FEEDS = [
     ("nu",  "NU.nl",                  "https://www.nu.nl/rss/Economie",                   "Economie", 8),
     ("dagaandag", "Dag aan Dag",      "https://dagaandag.com/rss",                        "Dag aan Dag", 20),
     ("nieuwsbrieven", "Cowork Operator", "https://www.coworkoperator.com/feed",          "Substack", 8),
+    ("nieuwsbrieven", "Redeeming Productivity", "https://redeemingproductivity.com/feed/", "Nieuwsbrief", 6),
+    ("nieuwsbrieven", "Ernst-Jan Pfauth", "https://lettership.pfauth.com/feed",          "Nieuwsbrief", 4),
     ("aireport", "AI Report",         "https://www.aireport.nl/feed",                     "AI Report", 20),
 ]
 BRONNAMEN = {"rd": "Reformatorisch Dagblad", "nos": "NOS", "nd": "Nederlands Dagblad", "bnr": "BNR Nieuwsradio", "nu": "NU.nl",
@@ -243,7 +245,7 @@ def vul_teksten(per_bron):
     cache = {k: v for k, v in cache.items() if nu_ts - v.get("ts", 0) < 4 * 86400}
     nieuw = 0
     # Eerst de bronnen met volledige tekst, dan het RD (alleen openbaar deel).
-    volgorde = sorted(per_bron.items(), key=lambda kv: {"nos": 0, "bnr": 0, "dagaandag": 1, "aireport": 1, "nd": 2, "rd": 3}.get(kv[0], 3))
+    volgorde = sorted(per_bron.items(), key=lambda kv: {"nos": 0, "bnr": 0, "nieuwsbrieven": 1, "dagaandag": 1, "aireport": 1, "nd": 2, "rd": 3}.get(kv[0], 3))
     for bron, d in volgorde:
         for item in d.values():
             if item.get("body"):
