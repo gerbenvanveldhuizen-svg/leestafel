@@ -1,6 +1,6 @@
 # De Leestafel
 
-Gerbens eigen krant als web-app voor telefoon, tablet en Boox. Nieuws uit het Reformatorisch Dagblad, Nederlands Dagblad, Dag aan Dag, NOS, NU.nl, AI Report en de Substack van Cowork Operator. Werkt offline zodra de app één keer geopend is.
+Gerbens eigen krant als web-app voor telefoon, tablet en Boox. Nieuws uit het Reformatorisch Dagblad, Nederlands Dagblad, Dag aan Dag, NOS, NU.nl, AI Report, nieuwsbrieven (Cowork Operator, Redeeming Productivity, Ernst-Jan Pfauth) en de vakbladen (tab Vak). Werkt offline zodra de app één keer geopend is.
 
 ## Hoe het werkt
 
@@ -23,6 +23,16 @@ Open de geheime link (staat in `geheim/link.txt`, nooit op GitHub) één keer op
 | NU.nl | Alleen de intro |
 | AI Report | Nieuwsbrieven volledig, artikelen het openbare deel; podcast en masterclass als link |
 | Substack (Cowork Operator) | Volledige tekst uit de feed |
+| Vak: AGF.nl, GroentenNieuws, Biojournaal, HortiDaily, Nieuwe Oogst, De Fruitteeltkrant | Alleen wat door de vakfilter komt; volledige tekst waar het blad die openbaar heeft |
+
+## Tab Vak (vervangt de vakpunten van de weekbrief)
+
+Dezelfde bladen en dezelfde selectie als de oude mail "Weekbrief vak en AI": oogstbescherming (hagelnet, overkapping,
+folie, tunnels), weer en schade, fruitmarkt en afzet, regels en subsidies, nieuwe landen en markten. Gewoon groente-,
+glas- en veehouderijnieuws valt af. De woordenlijsten staan in `VAK_THEMAS`, `VAK_FRUIT` en `VAK_NIET` in
+`haal_feeds.py`; vanaf `VAK_DREMPEL` punten komt een bericht erin. De feeds tonen maar een dag of twee, daarom bewaart
+`uit/vak_archief.json` alles van de laatste acht dagen. Een los artikel dat er toch bij moet: zet de URL in `vak_extra.txt`.
+AI Report heeft al een eigen tab, dus het AI-deel van de weekbrief zat er al in.
 
 BNR zit er niet in: BNR weigert verzoeken van GitHub-servers (foutcode 403, botcontrole). Dat wordt niet omzeild.
 

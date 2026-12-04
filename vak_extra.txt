@@ -1,0 +1,9 @@
+# Vakartikelen die er met de hand bij moeten in De Leestafel, tab Vak. Eén URL per regel; tekst na # telt niet.
+# Ze komen altijd mee (ook zonder vakfilter) en verdwijnen vanzelf als ze ouder zijn dan 8 dagen.
+# Begin: de vakpunten uit de laatste weekbrief (week 49, 4 december 2026), die al uit de feeds waren.
+https://www.agf.nl/article/9898381/satellietbeelden-drones-en-plastic-zuid-afrikaanse-druiventeler-haalt-7-000-kartons-per-hectare/
+https://www.agf.nl/article/9897329/interpoma-breidt-in-2027-uit-met-chinese-editie/
+https://www.agf.nl/article/9897289/kazachstan-en-kirgizie-beschermen-eigen-appelmarkt-met-importverbod/
+https://www.agf.nl/article/9898458/frans-kiwiseizoen-van-start-met-kleinere-oogst/
+https://www.biojournaal.nl/article/9897844/honderd-wur-wetenschappers-werken-aan-aanpak-gewasbeschermingsmiddelen/
+https://www.agf.nl/article/9897671/worden-gewasbeschermingsregels-vereenvoudigd/

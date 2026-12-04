@@ -5,7 +5,7 @@ Uitvoer:  map `uit/` naast dit script, met feeds_<bron>.json per bron en status.
 Alleen standaardbibliotheek plus curl (staat standaard op Windows 11).
 Nieuwsbrieven komen uit de RSS-feeds van Substack, inclusief volledige tekst.
 """
-import os, json, re, html, hashlib, urllib.request, gzip, io, datetime, email.utils, subprocess, time
+import os, json, re, html, hashlib, urllib.request, urllib.parse, gzip, io, datetime, email.utils, subprocess, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -27,9 +27,17 @@ FEEDS = [
     ("nieuwsbrieven", "Redeeming Productivity", "https://redeemingproductivity.com/feed/", "Nieuwsbrief", 6),
     ("nieuwsbrieven", "Ernst-Jan Pfauth", "https://lettership.pfauth.com/feed",          "Nieuwsbrief", 4),
     ("aireport", "AI Report",         "https://www.aireport.nl/feed",                     "AI Report", 20),
+    # Vakbladen: dezelfde bronnen als de oude weekbrief. Alleen wat door de vakfilter komt (zie VAK_THEMAS).
+    ("vak", "AGF.nl",             "https://www.agf.nl/rss.xml",           "AGF.nl", 80),
+    ("vak", "GroentenNieuws",     "https://www.groentennieuws.nl/rss.xml", "GroentenNieuws", 80),
+    ("vak", "Biojournaal",        "https://www.biojournaal.nl/rss.xml",   "Biojournaal", 80),
+    ("vak", "HortiDaily",         "https://www.hortidaily.com/rss.xml",   "HortiDaily", 80),
+    ("vak", "Nieuwe Oogst",       "https://www.nieuweoogst.nu/sector/akker-en-tuinbouw/fruitteelt/feed.xml", "Nieuwe Oogst", 40),
+    ("vak", "Nieuwe Oogst",       "https://www.nieuweoogst.nu/index.xml", "Nieuwe Oogst", 40),
+    ("vak", "De Fruitteeltkrant", "https://www.defruitteeltkrant.nl/feed/", "De Fruitteeltkrant", 20),
 ]
 BRONNAMEN = {"rd": "Reformatorisch Dagblad", "nos": "NOS", "nd": "Nederlands Dagblad", "bnr": "BNR Nieuwsradio", "nu": "NU.nl",
-             "dagaandag": "Dag aan Dag", "aireport": "AI Report", "nieuwsbrieven": "Nieuwsbrieven"}  # dagaandag.com, reformatorisch platform
+             "dagaandag": "Dag aan Dag", "aireport": "AI Report", "nieuwsbrieven": "Nieuwsbrieven", "vak": "Vakbladen"}  # dagaandag.com, reformatorisch platform
 
 
 def fetch(url: str, wachttijden=(0, 5, 20, 60)) -> bytes:
@@ -150,6 +158,142 @@ def parse_feed(bron, naam, url, rubriek, maxn):
 
 
 
+# ---------- Vakbladen (vervangt de vakkant van de oude weekbrief) ----------
+# Zelfde selectie als de weekbrief: wat Gerben raakt in oogstbescherming (hagelnet, overkapping, folie, tunnels),
+# weer en schade, fruitmarkt en afzet, regels en subsidies, nieuwe landen en markten. Gewoon groente-,
+# glas- en veehouderijnieuws valt af. Elk thema geeft punten; vanaf VAK_DREMPEL komt een bericht erin.
+# Het thema met de meeste punten wordt de rubriek in de app.
+VAK_THEMAS = [
+    ("Bescherming en folie", 4, r"hagelnet|hagel ?net|\bnetten\b|insectengaas|insectennet|vlaknet|regenkap|overkap|\btunnels?\b|tunnelteelt|"
+                                r"\bfolie|foliekas|plastic overkapping|afdekking|schaduwnet|windscherm|windbreek|agrivolta|zonnepanelen boven|"
+                                r"anti-?hail|hail ?net|netting|rain ?cover|polytunnel|high tunnel|plastic cover|crop protection net|shade net|greenhouse film"),
+    ("Weer en schade",       2, r"\bhagel|\bstorm|nachtvorst|\bvorst|hittestress|\bhitte|droogte|wateroverlast|noodweer|extreem weer|weersextre|"
+                                r"klimaatverander|\bschade\b|oogstschade|\bhail\b|\bfrost\b|heatwave|drought|extreme weather|weather damage"),
+    ("Nieuwe markten",       2, r"importverbod|exportverbod|markttoegang|nieuwe markt|exportmarkt|handelsakkoord|mercosur|"
+                                r"interpoma|fruit logistica|macfrut|fruit attraction|\btsw\b|asia fruit logistica|"
+                                r"market access|import ban|new market"),
+    ("Regels en subsidie",   2, r"subsidie|regeling|gewasbescherming|regelgeving|\bwetgeving|\bwet\b|omnibus|\bglb\b|convenant|europees parlement|"
+                                r"terbeschikkingstelling|uitzendbureau|seizoenarbeid|arbeidsmigrant|subsidy|regulation"),
+    ("Fruitmarkt",           1, r"oogstraming|prijzen|\bprijs|afzet|\bexport|\bimport|oogst|verkoopseizoen|bewaring|"
+                                r"\bprices?\b|harvest|forecast"),
+]
+VAK_FRUIT = (r"\bappel|\bperen\b|\bpeer\b|\bkers(?:en|teelt|\b)|\bpruim|aardbei|framboz|framboos|\bbessen|blauwe bes|\bdruif|\bdruiven|\bkiwi|"
+             r"fruitteel|fruitteler|boomgaard|hardfruit|zacht fruit|kleinfruit|steenfruit|\bfruit\b|"
+             r"\bapples?\b|\bpears?\b|cherr|berr|orchard|\bgrapes?\b|\bfruit growers?\b")
+VAK_NIET = (r"\buien\b|\bui\b|aardappel|\bmelk|varken|pluimvee|\bkippen|\beieren|eiermarkt|\brund|\bkalveren|\bmais\b|"
+            r"tomat|paprika|komkommer|\bsla\b|bloemkool|spruit|\bprei|champignon|cannabis|\bbloemen|potplant|sierteelt|"
+            r"benoemd|treedt .* in dienst|nieuwe directeur|wordt .* manager|vacature|kerstpakket")
+VAK_DREMPEL = 4
+VAK_DAGEN = 8          # zo lang blijft een vakbericht in de app staan
+VAK_ARCHIEF = UIT / "vak_archief.json"
+VAK_EXTRA = HIER / "vak_extra.txt"   # losse artikel-URL's die er met de hand bij moeten (één per regel)
+
+
+def vak_score(item):
+    t = (item.get("title", "") + " " + item.get("summary", "")).lower()
+    punten, beste, besteNaam = 0, 0, ""
+    for naam, gewicht, patroon in VAK_THEMAS:
+        n = len(set(m.group(0) for m in re.finditer(patroon, t)))
+        if n:
+            p = gewicht * min(n, 2)
+            punten += p
+            if p > beste:
+                beste, besteNaam = p, naam
+    fruit = bool(re.search(VAK_FRUIT, t))
+    if fruit:
+        punten += 2
+    if re.search(VAK_NIET, t) and not re.search(VAK_THEMAS[0][2], t):
+        punten -= 3
+    if not fruit and besteNaam in ("Fruitmarkt", "Weer en schade"):
+        punten -= 2          # weer of prijzen zonder fruit is groente- of akkerbouwnieuws
+    return punten, besteNaam or "Fruitmarkt"
+
+
+def _titel_sleutel(t):
+    return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()[:80]
+
+
+def artikel_datum(h):
+    m = (re.search(r'<time[^>]*datetime="([^"]+)"[^>]*itemprop="datePublished"', h)
+         or re.search(r'itemprop="datePublished"[^>]*datetime="([^"]+)"', h)
+         or re.search(r'property="article:published_time"\s+content="([^"]+)"', h)
+         or re.search(r'"datePublished"\s*:\s*"([^"]+)"', h))
+    if not m:
+        return ""
+    s = m.group(1).strip()
+    s = re.sub(r"\.\d+", "", s)                    # .0000000 weg
+    try:
+        dt = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except Exception:
+        return ""
+    if dt.tzinfo is None:                          # AGF-sites geven Nederlandse tijd zonder zone
+        dt = dt.replace(tzinfo=datetime.timezone(datetime.timedelta(hours=1)))
+    return dt.astimezone(datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def vak_extra_items(bekend):
+    """Artikelen uit vak_extra.txt: titel, intro en datum van de pagina zelf. Bekende URL's slaat hij over."""
+    if not VAK_EXTRA.exists():
+        return []
+    uit = []
+    for regel in VAK_EXTRA.read_text(encoding="utf-8").splitlines():
+        url = regel.split("#")[0].strip()
+        if not url.startswith("http") or hashlib.sha1(url.encode()).hexdigest()[:16] in bekend:
+            continue
+        try:
+            h = fetch(url, (0, 4)).decode("utf-8", "ignore")
+        except Exception:
+            continue
+        time.sleep(0.5)
+        tm = re.search(r'property="og:title"\s+content="([^"]+)"', h) or re.search(r"<h1[^>]*>(.*?)</h1>", h, re.S)
+        dm = re.search(r'property="og:description"\s+content="([^"]+)"', h)
+        im = re.search(r'property="og:image"\s+content="([^"]+)"', h)
+        if not tm:
+            continue
+        host = re.sub(r"^www\.", "", urllib.parse.urlparse(url).netloc)
+        naam = {"agf.nl": "AGF.nl", "groentennieuws.nl": "GroentenNieuws", "biojournaal.nl": "Biojournaal",
+                "hortidaily.com": "HortiDaily", "nieuweoogst.nl": "Nieuwe Oogst", "defruitteeltkrant.nl": "De Fruitteeltkrant"}.get(host, host)
+        item = {"id": hashlib.sha1(url.encode()).hexdigest()[:16], "source": "vak", "sourceName": naam,
+                "title": strip_html(tm.group(1)), "summary": strip_html(dm.group(1) if dm else "")[:400], "url": url,
+                "image": im.group(1) if im else "", "published": artikel_datum(h)}
+        if item["published"]:      # zonder datum valt hij toch meteen buiten de week
+            uit.append(item)
+    return uit
+
+
+def vak_bijwerken(nieuwe):
+    """Filtert de vakberichten en voegt ze samen met wat al eerder binnenkwam (feeds tonen maar een dag of twee)."""
+    archief = {}
+    if VAK_ARCHIEF.exists():
+        try:
+            archief = json.loads(VAK_ARCHIEF.read_text(encoding="utf-8"))
+        except Exception:
+            archief = {}
+    gezien = {_titel_sleutel(i["title"]) for i in archief.values()}
+    for item in list(nieuwe.values()) + vak_extra_items(archief):
+        if item["id"] in archief:
+            continue
+        punten, thema = vak_score(item)
+        extra = item["id"] not in nieuwe          # met de hand toegevoegd: altijd mee
+        if punten < VAK_DREMPEL and not extra:
+            continue
+        sleutel = _titel_sleutel(item["title"])
+        if sleutel in gezien:          # AGF.nl en GroentenNieuws plaatsen hetzelfde stuk soms allebei
+            continue
+        gezien.add(sleutel)
+        item["section"] = thema
+        item["vakScore"] = punten
+        item.setdefault("firstSeen", datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
+        archief[item["id"]] = item
+    grens = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=VAK_DAGEN)).isoformat(timespec="seconds")
+    archief = {k: v for k, v in archief.items() if (v.get("published") or v.get("firstSeen", "")) >= grens}
+    return archief
+
+
+def vak_opslaan(archief):
+    VAK_ARCHIEF.write_text(json.dumps(archief, ensure_ascii=False), encoding="utf-8")
+
+
 # ---------- Volledige artikeltekst ----------
 CACHE = UIT / "tekst_cache.json"
 MAX_NIEUW_PER_RUN = 90
@@ -216,22 +360,29 @@ def _bnr(h):
 def artikel_tekst(bron, url):
     """Geeft (alinea's, status). status: full | partial | none."""
     if bron == "nu":
-        return [], "none"          # DPG-privacygate, geen tekst zonder browser
+        return [], "none", ""      # DPG-privacygate, geen tekst zonder browser
     h = fetch(url, (0, 4)).decode("utf-8", "ignore")
     time.sleep(0.5)  # rustig tempo richting de nieuwssites
+    if bron == "vak":
+        paras = _paras_uit_html(h)
+        return _kap(paras), ("full" if len(paras) >= 4 else "partial") if paras else "none", artikel_datum(h)
     if bron == "bnr":
         paras, status = _bnr(h)
     else:
         paras = _paras_uit_html(h)
         status = "partial" if bron == "rd" else ("full" if len(paras) >= 4 else "partial")
     if not paras:
-        return [], "none"
+        return [], "none", ""
+    return _kap(paras), status, ""
+
+
+def _kap(paras):
     tekst, uit = 0, []
     for p in paras:
         if tekst + len(p) > MAX_TEKST:
             break
         uit.append(p); tekst += len(p)
-    return uit, status
+    return uit
 
 
 def vul_teksten(per_bron):
@@ -245,7 +396,7 @@ def vul_teksten(per_bron):
     cache = {k: v for k, v in cache.items() if nu_ts - v.get("ts", 0) < 4 * 86400}
     nieuw = 0
     # Eerst de bronnen met volledige tekst, dan het RD (alleen openbaar deel).
-    volgorde = sorted(per_bron.items(), key=lambda kv: {"nos": 0, "bnr": 0, "nieuwsbrieven": 1, "dagaandag": 1, "aireport": 1, "nd": 2, "rd": 3}.get(kv[0], 3))
+    volgorde = sorted(per_bron.items(), key=lambda kv: {"nos": 0, "bnr": 0, "nieuwsbrieven": 1, "dagaandag": 1, "aireport": 1, "vak": 1, "nd": 2, "rd": 3}.get(kv[0], 3))
     for bron, d in volgorde:
         for item in d.values():
             if item.get("body"):
@@ -253,15 +404,17 @@ def vul_teksten(per_bron):
             c = cache.get(item["id"])
             if c is None and nieuw < MAX_NIEUW_PER_RUN and bron != "nu":
                 try:
-                    body, status = artikel_tekst(bron, item["url"])
+                    body, status, datum = artikel_tekst(bron, item["url"])
                 except Exception:
-                    body, status = [], "none"
-                c = {"body": body, "bodyStatus": status, "ts": nu_ts}
+                    body, status, datum = [], "none", ""
+                c = {"body": body, "bodyStatus": status, "ts": nu_ts, **({"datum": datum} if datum else {})}
                 if body or bron == "nu":
                     cache[item["id"]] = c   # mislukte ophaalpoging niet onthouden, volgende keer opnieuw
                 nieuw += 1
             if c:
                 item["body"] = c["body"]; item["bodyStatus"] = c["bodyStatus"]
+                if c.get("datum"):
+                    item["published"] = c["datum"]   # AGF-sites zetten in de feed bij elk bericht dezelfde tijd
             else:
                 item["body"] = []; item["bodyStatus"] = "none"
     CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
@@ -280,7 +433,12 @@ def main():
         except Exception as e:
             fouten.append({"bron": bron, "url": url, "fout": str(e)[:200]})
 
+    vak = vak_bijwerken(per_bron.get("vak", {}))
+    if vak:
+        per_bron["vak"] = vak
     nieuw = vul_teksten(per_bron)
+    if vak:
+        vak_opslaan(per_bron["vak"])
     telling = {}
     for bron, d in per_bron.items():
         items = list(d.values())

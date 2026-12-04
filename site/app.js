@@ -15,6 +15,7 @@
     { id: "nos",           label: "NOS",           color: "var(--c-nos)" },
     { id: "nu",            label: "NU.nl",         color: "var(--c-nu)" },
     { id: "aireport",      label: "AI Report",     color: "var(--c-ai)" },
+    { id: "vak",           label: "Vak",           color: "var(--c-vak)" },
     { id: "nieuwsbrieven", label: "Nieuwsbrieven", color: "var(--c-nb)" },
     { id: "bewaard",       label: "Aangestreept",  color: null },
   ];
